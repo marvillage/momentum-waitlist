@@ -1,32 +1,38 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { ADMIN_COOKIE, adminToken } from "@/lib/adminAuth";
 
-// HTTP Basic auth gate for the admin dashboard and its CSV export.
-// Credentials come from ADMIN_USER / ADMIN_PASSWORD env vars.
-export function proxy(req: NextRequest) {
-  const user = process.env.ADMIN_USER;
-  const pass = process.env.ADMIN_PASSWORD;
+// Gate the admin dashboard + its API behind a cookie session. Unauthenticated
+// visitors are redirected to a styled login page (no browser Basic-auth popup).
+export async function proxy(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  const expected = await adminToken();
 
-  // If not configured, lock admin down entirely rather than leaving it open.
-  if (!user || !pass) {
-    return new NextResponse("Admin is not configured.", { status: 503 });
+  // Credentials not set on the server → lock everything down.
+  if (!expected) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "Admin is not configured." }, { status: 503 });
+    }
+    return new NextResponse("Admin is not configured. Set ADMIN_USER and ADMIN_PASSWORD.", {
+      status: 503,
+    });
   }
 
-  const header = req.headers.get("authorization") || "";
-  if (header.startsWith("Basic ")) {
-    const decoded = atob(header.slice(6));
-    const i = decoded.indexOf(":");
-    const u = decoded.slice(0, i);
-    const p = decoded.slice(i + 1);
-    if (u === user && p === pass) return NextResponse.next();
-  }
+  // The login page itself is always reachable.
+  if (pathname === "/admin/login") return NextResponse.next();
 
-  return new NextResponse("Authentication required.", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Momentum Admin", charset="UTF-8"' },
-  });
+  const token = req.cookies.get(ADMIN_COOKIE)?.value;
+  if (token && token === expected) return NextResponse.next();
+
+  // Unauthenticated.
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const url = req.nextUrl.clone();
+  url.pathname = "/admin/login";
+  return NextResponse.redirect(url);
 }
 
 export const config = {
-  matcher: ["/admin", "/api/admin/:path*"],
+  matcher: ["/admin", "/admin/:path*", "/api/admin/:path*"],
 };

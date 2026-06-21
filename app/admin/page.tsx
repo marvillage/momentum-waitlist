@@ -1,4 +1,5 @@
 import { getAllSignups } from "@/lib/waitlist";
+import { logout } from "./login/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +13,16 @@ export default async function Admin() {
           <div className="text-xs uppercase tracking-[0.2em] text-lime font-bold">Admin</div>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight">Waitlist · {signups.length}</h1>
         </div>
-        <a href="/api/admin/csv" className="rounded-lg bg-lime text-ground font-bold text-sm px-4 py-2.5 hover:brightness-105 transition">
-          Export CSV ↓
-        </a>
+        <div className="flex items-center gap-2">
+          <a href="/api/admin/csv" className="rounded-lg bg-lime text-ground font-bold text-sm px-4 py-2.5 hover:brightness-105 transition">
+            Export CSV ↓
+          </a>
+          <form action={logout}>
+            <button type="submit" className="rounded-lg border border-line text-muted font-semibold text-sm px-4 py-2.5 hover:text-ink hover:border-ink/30 transition">
+              Sign out
+            </button>
+          </form>
+        </div>
       </div>
 
       {signups.length === 0 ? (
